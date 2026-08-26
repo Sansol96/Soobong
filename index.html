@@ -566,7 +566,7 @@ function render(){
               '<span class="go">↗</span></a>'+
             '<span class="c">'+esc(b.call)+'</span>'+
           '</div>').join('')+
-        '<p class="books-f">책 이름을 누르면 도서관 소장 검색으로 갑니다.</p></div>'
+        '<p class="books-f">도서명을 누르면 도서관 검색창으로 이동합니다.</p></div>'
       : '<div class="nobook">이 답변에는 소개한 책이 없습니다.</div>';
     return '<article class="entry'+(open?' open':'')+'" data-id="'+d.id+'">'+
       '<div class="callno">No.'+String(d.id).padStart(3,'0')+'</div>'+
