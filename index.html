@@ -242,6 +242,31 @@ a.ln:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 mark{background:var(--accent-soft);color:inherit;padding:0 1px}
 
+/* ── 쪽 번호 ── */
+.pager{
+  display:flex;justify-content:center;align-items:center;gap:4px;
+  flex-wrap:wrap;margin:30px 0 0
+}
+.pager:empty{margin:0}
+.pg{
+  min-width:34px;height:34px;padding:0 9px;
+  font-family:var(--mono);font-size:13px;
+  background:transparent;color:var(--muted);
+  border:1px solid var(--rule);border-radius:2px;
+  cursor:pointer;transition:all .15s;line-height:1
+}
+.pg:hover:not(:disabled):not(.on){border-color:var(--ink);color:var(--ink)}
+.pg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pg.on{
+  background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:500;cursor:default
+}
+.pg:disabled{opacity:.3;cursor:default}
+.pg.nav{font-family:var(--sans);font-size:16px}
+.gap{
+  font-family:var(--mono);font-size:12px;color:var(--muted);
+  padding:0 2px;user-select:none
+}
+
 footer{
   margin-top:56px;padding-top:20px;border-top:1px solid var(--rule);
   font-size:12.5px;color:var(--muted)
@@ -296,6 +321,7 @@ footer .mono{font-family:var(--mono);font-size:11px}
 </section>
 
 <main class="list" id="list"></main>
+<nav class="pager" id="pager" aria-label="쪽 넘기기"></nav>
 
 <footer>
   <div>수봉도서관 2층 열린누리에서 답변하고 있습니다.</div>
@@ -397,7 +423,8 @@ let DATA=[];
 const KIND_ORDER=['도서관질문','고민상담','상식질문','도서추천','이용안내','자료구입요청','독서질문'];
 
 /* ── 상태 ── */
-let activeKind=null, activeTopic=null, term='', scope='q';
+const PER_PAGE=15;
+let activeKind=null, activeTopic=null, term='', scope='q', page=1;
 const opened=new Set();
 
 const $list=document.getElementById('list');
@@ -419,7 +446,7 @@ function buildFilters(){
   all.className='chip';
   all.innerHTML='전체<span class="n">'+DATA.length+'</span>';
   all.setAttribute('aria-pressed','true');
-  all.onclick=()=>{activeKind=null;activeTopic=null;render()};
+  all.onclick=()=>{activeKind=null;activeTopic=null;page=1;render()};
   $filters.appendChild(all);
 
   kinds.forEach(k=>{
@@ -428,7 +455,7 @@ function buildFilters(){
     b.innerHTML=k+'<span class="n">'+counts[k]+'</span>';
     b.setAttribute('aria-pressed','false');
     b.dataset.kind=k;
-    b.onclick=()=>{activeKind=(activeKind===k?null:k);activeTopic=null;render()};
+    b.onclick=()=>{activeKind=(activeKind===k?null:k);activeTopic=null;page=1;render()};
     $filters.appendChild(b);
   });
 }
@@ -529,15 +556,20 @@ function render(){
     b.setAttribute('aria-pressed',on?'true':'false');
   });
 
-  const rows=DATA.filter(matches);
+  const all=DATA.filter(matches);
   const deep = scope==='all';           // 답변·책까지 강조할지
 
-  let label = rows.length+'건';
+  const pages=Math.max(1,Math.ceil(all.length/PER_PAGE));
+  if(page>pages) page=pages;
+  const rows=all.slice((page-1)*PER_PAGE, page*PER_PAGE);
+
+  let label = all.length+'건';
+  if(pages>1) label += ' · '+page+'/'+pages+'쪽';
   if(activeTopic) label += ' · 주제: '+activeTopic;
   if(term) label += ' · "'+term+'" 검색';
   $count.textContent=label;
 
-  if(!rows.length){
+  if(!all.length){
     /* 질문에는 없지만 답변에는 있는 경우, 넓혀 볼 수 있다고 알려 준다 */
     const wider = (scope==='q'&&term)
       ? DATA.filter(d=>(!activeKind||d.kind===activeKind)&&
@@ -581,20 +613,54 @@ function render(){
       '<div class="a"><div class="a-body">'+linkify(deep?hl(d.answer):esc(d.answer))+'</div>'+books+'</div>'+
     '</article>';
   }).join('');
+
+  drawPager(pages);
+}
+
+/* ── 쪽 번호 ── */
+function drawPager(pages){
+  const box=document.getElementById('pager');
+  if(pages<=1){ box.innerHTML=''; return; }
+
+  /* 현재 쪽 둘레만 보여 주고, 멀리 있는 쪽은 … 으로 줄인다 */
+  const nums=new Set([1,pages,page,page-1,page+1]);
+  if(page<=3) [2,3,4].forEach(n=>nums.add(n));
+  if(page>=pages-2) [pages-1,pages-2,pages-3].forEach(n=>nums.add(n));
+  const list=[...nums].filter(n=>n>=1&&n<=pages).sort((a,b)=>a-b);
+
+  let html='<button class="pg nav" data-go="'+(page-1)+'"'+(page===1?' disabled':'')+
+           ' aria-label="이전 쪽">‹</button>';
+  let prev=0;
+  list.forEach(n=>{
+    if(n-prev>1) html+='<span class="gap">…</span>';
+    html+='<button class="pg'+(n===page?' on':'')+'" data-go="'+n+'"'+
+          (n===page?' aria-current="page"':'')+'>'+n+'</button>';
+    prev=n;
+  });
+  html+='<button class="pg nav" data-go="'+(page+1)+'"'+(page===pages?' disabled':'')+
+        ' aria-label="다음 쪽">›</button>';
+  box.innerHTML=html;
 }
 
 /* ── 조작 ── */
+document.getElementById('pager').addEventListener('click',e=>{
+  const b=e.target.closest('.pg'); if(!b||b.disabled)return;
+  page=+b.dataset.go;
+  render();
+  document.querySelector('.ask').scrollIntoView({behavior:'smooth',block:'start'});
+});
+
 $list.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]'); if(!el)return;
   const art=el.closest('.entry'); const id=+art.dataset.id;
   const act=el.dataset.act;
   if(act==='toggle'){ opened.has(id)?opened.delete(id):opened.add(id); render(); }
-  if(act==='topic'){ activeTopic=(activeTopic===el.dataset.v?null:el.dataset.v); render(); window.scrollTo({top:0,behavior:'smooth'}); }
-  if(act==='kind'){ activeKind=(activeKind===el.dataset.v?null:el.dataset.v); activeTopic=null; render(); window.scrollTo({top:0,behavior:'smooth'}); }
+  if(act==='topic'){ activeTopic=(activeTopic===el.dataset.v?null:el.dataset.v); page=1; render(); window.scrollTo({top:0,behavior:'smooth'}); }
+  if(act==='kind'){ activeKind=(activeKind===el.dataset.v?null:el.dataset.v); activeTopic=null; page=1; render(); window.scrollTo({top:0,behavior:'smooth'}); }
 });
 
 function setScope(v){
-  scope=v;
+  scope=v; page=1;
   document.querySelectorAll('.scope-btn').forEach(b=>
     b.setAttribute('aria-pressed', b.dataset.scope===v ? 'true':'false'));
   render();
@@ -606,7 +672,7 @@ document.querySelectorAll('.scope-btn').forEach(b=>{
 let timer;
 $q.addEventListener('input',e=>{
   clearTimeout(timer);
-  timer=setTimeout(()=>{term=e.target.value.trim();render()},120);
+  timer=setTimeout(()=>{term=e.target.value.trim();page=1;render()},120);
 });
 
 /* ── 불러오기 ── */
