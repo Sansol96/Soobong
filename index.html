@@ -183,12 +183,37 @@ h1 .plus{color:var(--accent)}
   display:flex;gap:12px;align-items:baseline;
   padding:8px 0;border-bottom:1px dotted var(--rule)
 }
-.book:last-child{border-bottom:none}
-.book .t{font-family:var(--serif);font-size:15px;flex:1}
+.book:last-of-type{border-bottom:none}
+.book a.t{
+  font-family:var(--serif);font-size:15px;flex:1;
+  color:var(--ink);text-decoration:none;
+  border-bottom:1px solid transparent;transition:all .15s;
+  word-break:keep-all
+}
+.book a.t:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.book a.t:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.book .go{
+  font-family:var(--mono);font-size:10px;color:var(--muted);
+  margin-left:5px;vertical-align:1px;opacity:.6
+}
+.book a.t:hover .go{opacity:1;color:var(--accent)}
 .book .c{
   font-family:var(--mono);font-size:11.5px;color:var(--accent);
   white-space:nowrap;letter-spacing:.02em
 }
+.books-f{
+  font-size:11.5px;color:var(--muted);margin:9px 0 0;padding-top:8px;
+  border-top:1px solid var(--rule)
+}
+
+/* 답변 속 주소 */
+a.ln{
+  color:var(--accent);text-decoration:none;
+  border-bottom:1px solid var(--accent-soft);
+  word-break:break-all;transition:border-color .15s
+}
+a.ln:hover{border-bottom-color:var(--accent)}
+a.ln:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .nobook{font-size:12.5px;color:var(--muted);margin-top:12px;font-style:italic}
 
 /* ── 불러오는 중 / 오류 ── */
@@ -408,6 +433,35 @@ function buildFilters(){
   });
 }
 
+/* ── 도서관 소장 검색 ── */
+const OPAC='https://www.imla.kr/sb/index.do?curl=/jsp/book_search/best_search.jsp'
+          +'&bbsId=43&menu1=2&menu2=43&scd=2&mainsearch=Y&selscd=&value1=';
+
+/* 검색에 방해되는 군더더기를 떼어 낸다
+   (불과 싸우는) 소방관 → 소방관의 아들 / 마인드 스쿨. 10 → 마인드 스쿨 */
+function searchKey(title){
+  return title
+    .replace(/^\([^)]*\)\s*/,'')        // 맨 앞 괄호 묶음
+    .replace(/\s*[:：].*$/,'')           // 부제
+    .replace(/\.\s*\d+\s*$/,'')          // 권차 (마인드 스쿨. 10)
+    .replace(/\s*=\s*\d+\s*$/,'')        // 판차
+    .trim() || title;
+}
+function opacURL(title){ return OPAC+encodeURIComponent(searchKey(title)); }
+
+/* 답변 속 주소를 눌러 갈 수 있게 바꾼다.
+   시트에는 주소를 그냥 붙여 넣으면 되고, 길면 줄여서 보여 준다 */
+function linkify(escaped){
+  return escaped.replace(/https?:\/\/[^\s<>"']+/g, m=>{
+    const clean=m.replace(/[.,)\]}]+$/,'');        // 문장 끝 기호는 제외
+    const tail=m.slice(clean.length);
+    let show=clean.replace(/^https?:\/\//,'').replace(/^www\./,'');
+    if(show.length>38) show=show.slice(0,36)+'…';
+    return '<a class="ln" href="'+clean+'" target="_blank" rel="noopener">'
+           +show+'</a>'+tail;
+  });
+}
+
 function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
 
 /* 공백을 뺀 문자열과, 그 각 글자가 원문 몇 번째였는지의 지도를 함께 만든다 */
@@ -505,8 +559,14 @@ function render(){
     const open=opened.has(d.id);
     const books=d.books.length
       ? '<div class="books"><div class="books-h">함께 소개한 책</div>'+
-        d.books.map(b=>'<div class="book"><span class="t">'+(deep?hl(b.title):esc(b.title))+
-        '</span><span class="c">'+esc(b.call)+'</span></div>').join('')+'</div>'
+        d.books.map(b=>
+          '<div class="book">'+
+            '<a class="t" href="'+esc(opacURL(b.title))+'" target="_blank" rel="noopener" '+
+              'title="도서관에서 찾아보기">'+(deep?hl(b.title):esc(b.title))+
+              '<span class="go">↗</span></a>'+
+            '<span class="c">'+esc(b.call)+'</span>'+
+          '</div>').join('')+
+        '<p class="books-f">책 이름을 누르면 도서관 소장 검색으로 갑니다.</p></div>'
       : '<div class="nobook">이 답변에는 소개한 책이 없습니다.</div>';
     return '<article class="entry'+(open?' open':'')+'" data-id="'+d.id+'">'+
       '<div class="callno">No.'+String(d.id).padStart(3,'0')+'</div>'+
@@ -518,7 +578,7 @@ function render(){
         d.topics.map(t=>'<button class="tag" data-act="topic" data-v="'+esc(t)+'">'+t+'</button>').join('')+
         '<button class="toggle" data-act="toggle">'+(open?'답변 접기 −':'답변 보기 +')+'</button>'+
       '</div>'+
-      '<div class="a"><div class="a-body">'+(deep?hl(d.answer):esc(d.answer))+'</div>'+books+'</div>'+
+      '<div class="a"><div class="a-body">'+linkify(deep?hl(d.answer):esc(d.answer))+'</div>'+books+'</div>'+
     '</article>';
   }).join('');
 }
