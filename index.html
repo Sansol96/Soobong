@@ -461,8 +461,8 @@ function buildFilters(){
 }
 
 /* ── 도서관 소장 검색 ── */
-const OPAC='https://www.imla.kr/sb/index.do?curl=/jsp/book_search/best_search.jsp'
-          +'&bbsId=43&menu1=2&menu2=43&scd=2&mainsearch=Y&selscd=&value1=';
+/* 2026.12 홈페이지 개편으로 주소 변경 — lib=MA 는 수봉 (MD 영종, MB 율목) */
+const OPAC='https://www.imla.kr/fo/int/srchList.do?menuNo=125&lib=MA&searchKeyword=';
 
 /* 검색에 방해되는 군더더기를 떼어 낸다
    (불과 싸우는) 소방관 → 소방관의 아들 / 마인드 스쿨. 10 → 마인드 스쿨 */
